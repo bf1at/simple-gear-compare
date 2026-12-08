@@ -1,25 +1,24 @@
 # Simple Gear Compare
 
-World of Warcraft Forever용 독립 애드온. **Forever Leveling BiS**의 공개 API v5와 플레이어가 선택한 주 전문화 및 무기 구성을 사용합니다. **Polestar**의 보상 표시를 참고해 화살표를 새로 그렸습니다. 두 프로젝트에 감사드립니다.
+Simple Gear Compare (SGC) adds weighted gear comparisons to World of Warcraft: Forever. It requires [Forever Leveling BiS](https://www.curseforge.com/wow/addons/forever-leveling-bis) (FLB) with API v5. The upgrade markers are inspired by Polestar.
 
-## 사용법
+## Using the addon
 
-- 툴팁 하단에 FLB 주 전문화 아이콘과 60레벨 기준 부위별 BiS 순위, 스탯 가중치 합계 및 착용 장비 대비 차이를 표시합니다. 직업이 착용할 수 없는 무기에는 표시하지 않습니다. 순위와 등급 색은 FLB의 전체 툴팁 형식에서 읽을 수 있을 때 표시합니다. 회색 장비와 선택한 무기 구성에 맞지 않는 무기의 순위는 생략합니다.
-- 장착 장비에도 같은 정보를 표시합니다. 장착 장비 자체의 툴팁에서는 교체 점수 괄호를 생략합니다.
-- SGC가 활성화된 동안 기본 아이템 툴팁의 FLB 정보 블록을 숨깁니다. FLB 점수 API는 계속 사용합니다.
-- 첫 실행에서만 FLB의 **캐릭터 정보** 패널 기본값을 끕니다. FLB 설정에서 다시 켜면 이후 접속에서도 유지됩니다.
-- 가방과 퀘스트 보상에서 레이드 업그레이드는 초록색 화살표로 표시합니다. 직업이 착용할 수 있는 장비 종류라면 현재 레벨이나 장비의 요구 레벨과 관계없이 비교합니다. FLB 주 전문화가 근접 딜러일 때만, 총 방어도 보정을 넣으면 업그레이드로 바뀌는 장비에 파란 화살표를 표시합니다.
-- `/gc tooltip`과 `/gc arrows`는 각각 해당 표시를 전환합니다. `/gc check [아이템 링크]`는 FLB 전문화 키, 레이드 교체 점수와 FLB의 현재 API 점수를 채팅에 출력합니다. 아이템 링크는 Shift+클릭으로 넣을 수 있습니다.
-- Baganator 또는 BagSmith에서 코너 위젯 선택이 적용되는 경우 **Simple Gear Compare** 위젯을 선택합니다. 기존 위젯이 그대로 표시되면 SGC가 그 아이템 버튼을 관찰할 수 있는지 확인해야 합니다.
+- Left-click or right-click the minimap icon to choose a mode and the tracked FLB specialization. **Leveling** uses your character's current level. **Raid** uses level 60 and is the default. Drag the icon to move it.
+- Gear tooltips show the tracked specialization, slot BiS rank when available, weighted score, and score difference. Equipped items show their score without a difference. Unusable weapon types are skipped. Poor-quality items and weapons outside the selected weapon setup omit the rank.
+- Green arrows mark upgrades in bags and quest rewards, including items above your current level if your class can equip them. For melee DPS specializations, blue arrows mark items that qualify as upgrades after the armor adjustment.
+- The quest reward with the highest vendor value gets a coin marker.
+- `/gc tooltip` and `/gc arrows` toggle those displays. `/gc check [item link]` prints the tracked specialization, scoring mode, and comparison values. Shift-click an item to insert its link.
+- In Baganator or BagSmith, select the **Simple Gear Compare** corner widget if your bag layout offers a widget selector.
 
-## 점수 기준
+## Scoring
 
-툴팁 합계는 FLB의 60레벨 `ScoreItem`, 교체 차이와 초록 화살표는 `GetGain`을 사용합니다. 따라서 FLB가 평가한 발동 효과와 무기 속도 등도 반영됩니다. FLB가 교체 차이를 반환하지 않지만 캐릭터의 직업이 착용 가능한 장비라면, FLB의 아이템별 점수로 현재 착용 장비와 비교합니다.
+SGC uses FLB's `ScoreItem` for tooltip totals and `GetGain` for score differences and green arrows. This includes procs and weapon speed when FLB evaluates them. For class-eligible gear without an FLB gain result, SGC falls back to comparing FLB item scores against equipped gear.
 
-파란 화살표 판정은 기본 방어도와 보너스 방어도를 합친 총 방어도 100을 해당 근접 전문화의 힘 또는 민첩 4점으로 평가합니다. FLB가 이미 포함한 방어도 점수는 빼고 남은 보정을 FLB 교체 차이에 더합니다. FLB가 착용 장비 대신 별도 장비 세트를 비교할 때는 그 세트의 방어도 차이를 공개 API에서 확인할 수 없으므로 파란 화살표 보정을 적용하지 않습니다.
+For the blue arrow, 100 total armor (base plus bonus) is valued at 4 points of the specialization's relevant Strength or Agility. SGC subtracts any armor value already included in the FLB score before adding the adjustment. The adjustment is skipped when FLB compares against a saved gear set whose armor difference is unavailable through the public API.
 
-## 호환 범위
+## Compatibility
 
-기본 가방과 퀘스트 타일의 FLB/Polestar 표시를 식별하는 코드는 `Compatibility.lua`에 있습니다. SGC가 활성화된 동안 두 애드온의 퀘스트 보상 오버레이를 숨깁니다. SGC는 선택 보상의 묶음 판매가를 비교해 가장 높은 칸의 오른쪽 위에 자체 동전을 표시합니다. 게임의 선택 표시와 Polestar 자동 선택은 기존 방식으로 작동합니다. SGC 화살표를 끄면 기존 가방 표시가 복원됩니다.
+SGC replaces FLB's extra item tooltip block with its own and defaults FLB's **Character Info** panel to off on first setup. You can re-enable that panel in FLB settings, and your choice is saved.
 
-Baganator, BagSmith, Bagnon/Bagnonium 및 EllesmereUIBags 경로는 어댑터를 포함합니다. 별도 가방 애드온, 대체 퀘스트 UI 및 실제 클라이언트 렌더링은 게임 내 검증이 필요합니다.
+SGC hides FLB and Polestar overlays on supported quest reward screens. Polestar's automatic reward selection still works. Turning off SGC arrows restores the original bag markers. Bag integration includes Baganator, BagSmith, Bagnon, Bagnonium, and EllesmereUIBags.
