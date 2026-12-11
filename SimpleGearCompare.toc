@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Simple Gear Compare
-## Notes: Raid gear comparisons. Uses the Forever Leveling BiS API. UI inspiration by Polestar.
-## Version: 0.1.42
+## Notes: Gear comparisons. Uses the Forever Leveling BiS API. UI inspiration by Polestar.
+## Version: 0.1.44
 ## IconTexture: Interface\AddOns\SimpleGearCompare\Icon
 ## OptionalDeps: ForeverLevelingBiS, Polestar, Baganator, BagSmith, Bagnon, Bagnonium, EllesmereUIBags
 ## SavedVariables: SimpleGearCompareSettings

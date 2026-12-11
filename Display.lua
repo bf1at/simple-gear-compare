@@ -138,11 +138,29 @@ local function questDisplay(_, _, _, _, mapView)
     questItems(frame, fromLog)
 end
 
+local scan, scanQuests
+local lateQueued
+
+-- FLB can draw its marks after ours, some on a 0.1 s delay. Look once more
+-- shortly after a repaint instead of polling all the time.
+local function scanLater()
+    if lateQueued then return end
+    lateQueued = true
+    C_Timer.After(0.2, function()
+        lateQueued = false
+        if active() then scan() else scanQuests() end
+    end)
+end
+
 local function hookContainer(frame)
     if not frame or hooked[frame] or not frame.UpdateItems then return end
     hooked[frame] = true
-    hooksecurefunc(frame, "UpdateItems", containerItems)
-    frame:HookScript("OnShow", containerItems)
+    local function repaint(self)
+        containerItems(self)
+        scanLater()
+    end
+    hooksecurefunc(frame, "UpdateItems", repaint)
+    frame:HookScript("OnShow", repaint)
 end
 
 local function eachContainer(callback)
@@ -175,7 +193,10 @@ local function attachBagnon(bags)
         if type(button) ~= "table" or hooked[button] or type(button.Update) ~= "function" then return end
         hooked[button] = true
         tracked[button] = function() bagnon(button, bags) end
-        hooksecurefunc(button, "Update", tracked[button])
+        hooksecurefunc(button, "Update", function()
+            tracked[button]()
+            scanLater()
+        end)
         if button:IsVisible() then tracked[button]() end
     end
     hooksecurefunc(class, "Bind", function(_, button) attach(button) end)
@@ -196,6 +217,7 @@ local function hookCornerWidgets(bags, listRows)
         if not widget or not active() then return false end
         local host = widget:GetParent()
         widgetHosts[host] = api
+        scanLater()
         addon.MuteBagMarkers(host)
         local red, green, blue = addon.UpgradeColor(addon.Compare(details and details.itemLink, true))
         if not red then return false end
@@ -223,15 +245,22 @@ local function installHooks()
             end
             tracked[button] = function() paint(button, link, false) end
             tracked[button]()
+            scanLater()
         end)
     end
     if not questHooked and type(QuestInfo_Display) == "function" then
         questHooked = true
-        hooksecurefunc("QuestInfo_Display", questDisplay)
+        hooksecurefunc("QuestInfo_Display", function(...)
+            questDisplay(...)
+            scanLater()
+        end)
+        if type(QuestInfoItem_OnClick) == "function" then
+            hooksecurefunc("QuestInfoItem_OnClick", scanLater)
+        end
     end
 end
 
-local function scanQuests()
+function scanQuests()
     for frame, fromLog in pairs(quests) do questItems(frame, fromLog) end
     local current = QuestInfoFrame and QuestInfoFrame.rewardsFrame or QuestInfoRewardsFrame
     if current and quests[current] == nil then
@@ -239,7 +268,7 @@ local function scanQuests()
     end
 end
 
-local function scan()
+function scan()
     eachContainer(containerItems)
     for button, update in pairs(tracked) do
         if button:IsVisible() then update() end
@@ -256,12 +285,14 @@ local function scan()
 end
 
 local function refresh()
+    if settings then addon.DisableFLBBagArrows(settings) end
     addon.ResetScores()
     if refreshQueued then return end
     refreshQueued = true
     C_Timer.After(0, function()
         refreshQueued = false
         scan()
+        scanLater()
         for api, reasons in pairs(bagAPIs) do
             if api.RequestItemButtonsRefresh then
                 if reasons and reasons.ItemWidgets then
@@ -369,6 +400,7 @@ events:SetScript("OnEvent", function(_, event, loadedAddon)
         if settings.tooltip == nil then settings.tooltip = true end
         if settings.arrows == nil then settings.arrows = true end
         addon.ApplyFLBCharacterPanelDefault(settings)
+        addon.DisableFLBBagArrows(settings)
     end
     if event == "PLAYER_LOGIN" then
         local api = ForeverLevelingBiS_API
@@ -413,7 +445,6 @@ events:SetScript("OnEvent", function(_, event, loadedAddon)
             end
             local manager = TooltipComparisonManager
             if manager and type(manager.SetItemTooltip) == "function" then
-                addon.FilterComparisonHintAtSource(manager, function() return settings.tooltip end)
                 hooksecurefunc(manager, "SetItemTooltip", function(self, primary)
                     if not settings.tooltip then return end
                     local shopping = self.tooltip and self.tooltip.shoppingTooltips
@@ -431,15 +462,12 @@ events:SetScript("OnEvent", function(_, event, loadedAddon)
             end
         end)
         if restoreTooltipRegistration then C_Timer.After(2, restoreTooltipRegistration) end
-        -- FLB can independently repaint its quest marks and bag overlays.
-        C_Timer.NewTicker(0.2, function()
-            if active() then scan() else scanQuests() end
-        end)
     end
     if not ready then return end
     if event == "PLAYER_LOGIN" or event == "ADDON_LOADED" then installHooks() end
     if event == "PLAYER_LOGIN" then addon.RedrawPolestarBags() end
-    refresh()
+    -- Quest log changes are frequent and do not change any score.
+    if event == "QUEST_LOG_UPDATE" then scanLater() else refresh() end
 end)
 
 SLASH_SIMPLEGEARCOMPARE1 = "/gc"
@@ -467,7 +495,7 @@ SlashCmdList.SIMPLEGEARCOMPARE = function(message)
         local result = addon.Compare(argument)
         if result then
             local native = result.native and ("%+.2f"):format(result.native) or "—"
-            local mode = settings.mode == "leveling" and "Leveling" or "Raid"
+            local mode = "Current"
             print(("SGC %s | %s %d: %+.2f | FLB native %s"):format(
                 result.spec, mode, addon.GetComparisonLevel(), result.raid, native))
         else

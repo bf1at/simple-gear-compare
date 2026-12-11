@@ -84,17 +84,18 @@ function addon.InitMinimap(settings, refresh)
         if not class then return end
         MenuUtil.CreateContextMenu(self, function(_, menu)
             local korean = GetLocale() == "koKR"
-            local function isMode(mode)
-                return (settings.mode or "raid") == mode
-            end
-            local function selectMode(mode)
-                if isMode(mode) then return end
-                settings.mode = mode
-                refresh()
-            end
-            menu:CreateRadio(korean and "레벨링" or "Leveling", isMode, selectMode, "leveling")
-            menu:CreateRadio(korean and "레이드" or "Raid", isMode, selectMode, "raid")
-            menu:CreateDivider()
+            -- Temporarily disabled: leveling/raid choice (needs level support in the FLB API).
+            -- local function isMode(mode)
+                -- return (settings.mode or "raid") == mode
+            -- end
+            -- local function selectMode(mode)
+                -- if isMode(mode) then return end
+                -- settings.mode = mode
+                -- refresh()
+            -- end
+            -- menu:CreateRadio(korean and "레벨링" or "Leveling", isMode, selectMode, "leveling")
+            -- menu:CreateRadio(korean and "레이드" or "Raid", isMode, selectMode, "raid")
+            -- menu:CreateDivider()
             for _, spec in ipairs(api.GetSpecs(class) or {}) do
                 menu:CreateRadio(specLabel(spec, class), function(option)
                     return api.GetSpec() == option

@@ -5,32 +5,9 @@ local comparisonTooltips = setmetatable({}, { __mode = "k" })
 local flbCaptureCleanup = setmetatable({}, { __mode = "k" })
 local flbTooltipCallback
 
-function addon.CallFLBAtLevel(level, callback, ...)
-    local getUnitLevel = UnitLevel
-    local simulate = level and getUnitLevel and getUnitLevel("player") ~= level
-    local db = ForeverLevelingBiSDB
-    local key = ForeverLevelingBiSChar and ForeverLevelingBiSChar.key
-    local profile = db and db.chars and key and db.chars[key]
-    local simulation = profile and profile.sim
-    local savedLevel = simulation and simulation.level
-    local maxLevel = db and db.tooltipMaxLevel
-    if simulate then
-        UnitLevel = function(unit, ...)
-            if unit == "player" then
-                local caller = debugstack(2, 1, 0):lower():gsub("\\", "/")
-                if caller:find("/foreverlevelingbis/player.lua", 1, true) then return level end
-            end
-            return getUnitLevel(unit, ...)
-        end
-    end
-    -- FLB applies these overrides after reading the player's level.
-    if savedLevel then simulation.level = nil end
-    if maxLevel == true then db.tooltipMaxLevel = nil end
-    local ok, first, second = pcall(callback, ...)
-    if maxLevel == true then db.tooltipMaxLevel = maxLevel end
-    if savedLevel then simulation.level = savedLevel end
-    if simulate then UnitLevel = getUnitLevel end
-    return ok, first, second
+function addon.CallFLBAtLevel(_, callback, ...)
+    -- Temporarily no level override: FLB's public API uses the current level.
+    return pcall(callback, ...)
 end
 
 function addon.ApplyFLBCharacterPanelDefault(settings)
@@ -40,6 +17,14 @@ function addon.ApplyFLBCharacterPanelDefault(settings)
     -- FLB represents switching the panel back on as nil. Remember the
     -- one-time default separately so nil is never reset on later logins.
     settings.flbCharacterPanelDefaultApplied = true
+end
+
+function addon.DisableFLBBagArrows(settings)
+    if not settings.arrows then return end
+    local db, api = ForeverLevelingBiSDB, ForeverLevelingBiS_API
+    if type(db) ~= "table" or db.bagMarks == false or not api or not api.GetBagSettings then return end
+    local options = api.GetBagSettings()
+    if options and options.arrows then db.bagMarks = false end
 end
 
 function addon.SelectFLBSpec(spec)
@@ -144,8 +129,12 @@ function addon.ReadFLBStanding(tip, data, level, comparisonLink)
     tip.NumLines = function() return lineCount end
     tip.AddLine, tip.AddDoubleLine = capture, capture
     tip.Show = function() end
+    -- FLB installs its box hooks only once per tooltip. Pass them through, or
+    -- boxes it later draws on this tooltip are never cleared.
+    local hookScript = tip.HookScript
     tip.HookScript = function(_, event, handler)
         if event == "OnTooltipCleared" then flbCaptureCleanup[tip] = handler end
+        hookScript(tip, event, handler)
     end
     if comparisonLink then
         -- FLB's callback accepts only the two standard item tooltips.
@@ -172,68 +161,6 @@ local function isComparisonHint(text)
     return type(text) == "string" and not (issecretvalue and issecretvalue(text))
         and (text == ITEM_COMPARISON_CYCLING_DISABLED_MSG_OFFHAND
             or text == ITEM_COMPARISON_CYCLING_DISABLED_MSG_MAINHAND)
-end
-
-function addon.FilterComparisonHintAtSource(manager, enabled)
-    if not manager or type(manager.SetItemTooltip) ~= "function" then return end
-    local setItemTooltip = manager.SetItemTooltip
-    manager.SetItemTooltip = function(self, primary, ...)
-        local shopping = self.tooltip and self.tooltip.shoppingTooltips
-        local target = shopping and shopping[primary and 1 or 2]
-        local items = self.compareInfo and self.compareInfo.additionalItems
-        if not enabled() or not target or not items or #items < 2
-            or (InCombatLockdown and InCombatLockdown()) then
-            return setItemTooltip(self, primary, ...)
-        end
-        local blank = GameTooltip_AddBlankLinesToTooltip
-        local highlight = GameTooltip_AddHighlightLine
-        local disabled = GameTooltip_AddDisabledLine
-        if not (blank and highlight and disabled) then return setItemTooltip(self, primary, ...) end
-
-        -- The comparison footer adds one blank immediately after the stat
-        -- deltas. Hold that blank until we know which text follows it.
-        local sawDelta, pending
-        local function flush()
-            if pending then
-                pending = nil
-                blank(target, 1)
-            end
-        end
-        GameTooltip_AddBlankLinesToTooltip = function(tooltip, count, ...)
-            if tooltip == target then
-                flush()
-                if sawDelta and count == 1 then
-                    pending = true
-                    return
-                end
-            end
-            return blank(tooltip, count, ...)
-        end
-        GameTooltip_AddHighlightLine = function(tooltip, ...)
-            if tooltip == target then
-                flush()
-                sawDelta = true
-            end
-            return highlight(tooltip, ...)
-        end
-        GameTooltip_AddDisabledLine = function(tooltip, text, ...)
-            if tooltip == target then
-                if isComparisonHint(text) then
-                    pending = nil
-                    return
-                end
-                flush()
-            end
-            return disabled(tooltip, text, ...)
-        end
-        local ok, shown = pcall(setItemTooltip, self, primary, ...)
-        GameTooltip_AddBlankLinesToTooltip = blank
-        GameTooltip_AddHighlightLine = highlight
-        GameTooltip_AddDisabledLine = disabled
-        if not ok then error(shown, 0) end
-        flush()
-        return shown
-    end
 end
 
 local function collapseRow(header, line)

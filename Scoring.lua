@@ -3,9 +3,11 @@ local _, addon = ...
 addon.raidLevel = 60
 
 function addon.GetComparisonLevel()
-    local settings = SimpleGearCompareSettings
-    if settings and settings.mode == "leveling" then return UnitLevel("player") end
-    return addon.raidLevel
+    -- Temporarily always the current level (needs level support in the FLB API).
+    -- local settings = SimpleGearCompareSettings
+    -- if settings and settings.mode == "leveling" then return UnitLevel("player") end
+    -- return addon.raidLevel
+    return UnitLevel("player")
 end
 
 local equipment = {
